@@ -16,6 +16,9 @@ const INVOICE_ABI = [
   "function getInvoice(uint256 id) view returns (tuple(address merchant, address payee, uint128 amount, uint64 createdAt, uint64 expiresAt, address payerRestriction, address paidBy, uint64 paidAt, bool cancelled, string payeeName, string memo))",
   "function addressTail(address account) view returns (bytes2)",
   "function nextId() view returns (uint256)",
+  "error ZeroAddress()", "error ZeroAmount()", "error EmptyName()", "error NameTooLong()", "error MemoTooLong()",
+  "error BadExpiry()", "error UnknownInvoice()", "error AlreadyPaid()", "error AlreadyCancelled()", "error Expired()",
+  "error NotMerchant()", "error WrongPayer()", "error NameMismatch()", "error AddressTailMismatch()", "error TransferFailed()",
   "event InvoiceCreated(uint256 indexed id, address indexed merchant, address indexed payee, uint256 amount, uint64 expiresAt)"
 ];
 const ERC20_ABI = [
@@ -41,7 +44,36 @@ function isConfigured() {
   return a && a !== ZERO;
 }
 
+const FRIENDLY = {
+  NameMismatch: "Rejected by the contract: the name you typed does not match the payee name on the invoice. It has to match exactly, including spaces and capitals. No tUSD8 moved.",
+  AddressTailMismatch: "Rejected by the contract: the last four characters do not match the payee address. No tUSD8 moved.",
+  Expired: "This invoice has expired. No tUSD8 moved.",
+  AlreadyPaid: "This invoice is already paid.",
+  AlreadyCancelled: "This invoice was cancelled.",
+  WrongPayer: "This invoice can only be paid from a different address.",
+  UnknownInvoice: "There is no invoice with that number."
+};
+
+function decode(err) {
+  const data = err && (err.data || (err.error && err.error.data) || (err.info && err.info.error && err.info.error.data));
+  if (typeof data === "string" && data.startsWith("0x") && invoice) {
+    try {
+      return invoice.interface.parseError(data);
+    } catch (_) { /* not one of ours */ }
+  }
+  return null;
+}
+
+function explain(err) {
+  const parsed = decode(err);
+  if (parsed && FRIENDLY[parsed.name]) return FRIENDLY[parsed.name];
+  if (parsed && parsed.name === "Error") return "Rejected: " + parsed.args[0];
+  if (parsed) return "Rejected by the contract: " + parsed.name;
+  return err.shortMessage || err.reason || err.message || String(err);
+}
+
 function showError(msg) {
+  $("okBox").classList.add("hidden");
   const box = $("errorBox");
   if (!msg) {
     box.classList.add("hidden");
@@ -49,6 +81,20 @@ function showError(msg) {
     return;
   }
   box.textContent = msg;
+  box.classList.remove("hidden");
+}
+
+function showOk(text, href, linkText) {
+  const box = $("okBox");
+  box.textContent = text + " ";
+  if (href) {
+    const link = document.createElement("a");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.textContent = linkText || href;
+    box.appendChild(link);
+  }
   box.classList.remove("hidden");
 }
 
@@ -151,7 +197,7 @@ async function createInvoice(ev) {
     $("createBtn").textContent = "Create invoice";
     const payUrl = new URL(location.href);
     payUrl.searchParams.set("pay", id || "");
-    alert(id ? ("Invoice " + id + " is on chain. Share this pay link:\n" + payUrl.toString()) : ("Created. Tx " + rec.hash));
+    showOk(id ? ("Invoice " + id + " is on chain. Pay link: " + payUrl.toString() + " Transaction:") : "Created. Transaction:", AEVUM.explorer + "/tx/" + rec.hash, "view on the Aevum explorer");
     if (id) {
       $("payIdInput").value = id;
       document.querySelector('[data-tab="pay"]').click();
@@ -160,7 +206,7 @@ async function createInvoice(ev) {
   } catch (err) {
     $("createBtn").disabled = false;
     $("createBtn").textContent = "Create invoice";
-    showError(err.shortMessage || err.reason || err.message || String(err));
+    showError(explain(err));
   }
 }
 
@@ -181,7 +227,7 @@ async function loadPay(id) {
   $("payName").textContent = inv.payeeName;
   $("payAddr").textContent = inv.payee;
   $("payAmt").textContent = fmtUnits(inv.amount) + " tUSD8";
-  $("payMemo").textContent = inv.memo || "—";
+  $("payMemo").textContent = inv.memo || "none";
   $("payExp").textContent = new Date(Number(inv.expiresAt) * 1000).toUTCString();
   $("payCard").dataset.amount = inv.amount.toString();
   $("payCard").dataset.payee = inv.payee;
@@ -204,6 +250,14 @@ async function confirmPay(ev) {
     const expected = tailHex($("payCard").dataset.payee);
     if (tail !== expected) throw new Error("Those four characters do not match this payee address. Check the invoice.");
     const amount = BigInt($("payCard").dataset.amount);
+    // Simulate first, so a wrong name is rejected before any approval is signed.
+    try {
+      await invoice.pay.staticCall(id, name, "0x" + tail);
+    } catch (simErr) {
+      const parsed = decode(simErr);
+      if (parsed && FRIENDLY[parsed.name]) throw simErr;
+      // Otherwise the checks passed and only the allowance is missing, so go on to approve.
+    }
     const allowance = await tusd8.allowance(account, contractAddress());
     $("payBtn").disabled = true;
     if (allowance < amount) {
@@ -218,11 +272,11 @@ async function confirmPay(ev) {
     $("payBtn").textContent = "Paid";
     await loadPay(id);
     const link = AEVUM.explorer + "/tx/" + rec.hash;
-    alert("Paid. Receipt: " + link);
+    showOk("Paid. The contract checked the name and address tail, then moved tUSD8.", link, "view the receipt on the Aevum explorer");
   } catch (err) {
     $("payBtn").disabled = false;
     $("payBtn").textContent = "Approve and pay";
-    showError(err.shortMessage || err.reason || err.message || String(err));
+    showError(explain(err));
   }
 }
 
@@ -249,7 +303,7 @@ async function lookup(ev) {
       status: statusText(inv)
     }, null, 2);
   } catch (err) {
-    showError(err.shortMessage || err.reason || err.message || String(err));
+    showError(explain(err));
   }
 }
 
