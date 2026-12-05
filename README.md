@@ -97,9 +97,17 @@ Or run the Docker image in `Dockerfile`, which serves the same files on port 808
 
 To demo a payment you need two test wallets (or one wallet used as both merchant and payer). Each wallet needs tQDAY for gas. The payer also needs tUSD8.
 
+## Live demo
+
+The web app is hosted at https://clearname-aevum.vercel.app. It is a static page that talks to the contract through a browser wallet on Aevum testnet. You can also run it from the Docker image:
+
+```bash
+docker build -t clearname . && docker run --rm -p 8080:8080 clearname
+```
+
 ## What this is not
 
-I have not used QDay or tUSD8 in production, and this app was not deployed from this folder at the time it was written. The live demo, the public GitHub repo, and the DoraHacks submission still have to be created by the person entering the challenge. There is a step-by-step list in `README-SUBMIT.md`.
+Clearname is a hackathon prototype. It has not been used in production, it has no mainnet volume, and it has not been audited. Only test tokens are involved.
 
 x402, the official stablecoin paymaster, and agent wallets have official pages that describe them as live on Aevum, but the same getting-started article says their contract addresses and step-by-step docs were still to be published. Clearname therefore uses a normal ERC-20 `transferFrom` paid in tQDAY gas, which is documented and works with a regular wallet such as MetaMask.
 
