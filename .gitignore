@@ -1,0 +1,14 @@
+# Foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# Env and keys
+.env
+.env.local
+*.pem
+
+# OS
+.DS_Store
+node_modules/
+*.key

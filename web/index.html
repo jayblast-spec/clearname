@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clearname — confirm the payee before the money moves</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark">CN</span>
+      <div>
+        <strong>Clearname</strong>
+        <p>tUSD8 invoices on QDay Aevum testnet</p>
+      </div>
+    </div>
+    <div class="wallet-box">
+      <span id="netLabel" class="pill">not connected</span>
+      <button id="connectBtn" type="button">Connect wallet</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>The payment stays locked until the payer types the name on the invoice.</h1>
+      <p>
+        Banks call this Confirmation of Payee. Clearname puts the same check on a
+        tUSD8 invoice: the contract will not move funds unless the name and the
+        last four characters of the payee address are typed exactly.
+      </p>
+    </section>
+
+    <p id="configWarn" class="banner hidden">
+      No contract address is set yet. After you deploy ClearnameInvoice, put the
+      address in <code>web/config.js</code> and reload.
+    </p>
+    <p id="errorBox" class="banner error hidden"></p>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab on" data-tab="create">Create an invoice</button>
+      <button type="button" class="tab" data-tab="pay">Pay an invoice</button>
+      <button type="button" class="tab" data-tab="lookup">Look up</button>
+    </nav>
+
+    <section id="create" class="panel on">
+      <h2>New invoice</h2>
+      <form id="createForm">
+        <label>Payee address
+          <input name="payee" id="payeeInput" spellcheck="false" placeholder="0x…" required />
+        </label>
+        <p class="hint"><button type="button" id="useMe" class="linkish">Use my connected address</button></p>
+        <label>Payee name (the payer must type this exactly)
+          <input name="payeeName" maxlength="80" placeholder="Acme Studio" required />
+        </label>
+        <label>Amount in tUSD8
+          <input name="amount" type="number" min="0.000001" step="0.000001" placeholder="25" required />
+        </label>
+        <label>Expires in days
+          <input name="days" type="number" min="1" max="90" value="7" required />
+        </label>
+        <label>Restrict payment to this address (optional)
+          <input name="restricted" spellcheck="false" placeholder="leave blank to allow anyone" />
+        </label>
+        <label>Memo (optional)
+          <input name="memo" maxlength="280" placeholder="Design invoice 14" />
+        </label>
+        <button type="submit" id="createBtn">Create invoice</button>
+      </form>
+    </section>
+
+    <section id="pay" class="panel">
+      <h2>Pay</h2>
+      <form id="loadForm">
+        <label>Invoice number
+          <input name="id" id="payIdInput" type="number" min="1" step="1" required />
+        </label>
+        <button type="submit">Load invoice</button>
+      </form>
+      <article id="payCard" class="invoice hidden">
+        <header>
+          <p class="kicker">Invoice <span id="payNum"></span></p>
+          <p id="payStatus" class="status"></p>
+        </header>
+        <dl>
+          <dt>Payee name</dt><dd id="payName"></dd>
+          <dt>Payee address</dt><dd id="payAddr" class="mono"></dd>
+          <dt>Amount</dt><dd id="payAmt"></dd>
+          <dt>Memo</dt><dd id="payMemo"></dd>
+          <dt>Expires</dt><dd id="payExp"></dd>
+        </dl>
+        <form id="confirmForm">
+          <p class="confirm-copy">Type the payee name and the last four characters of the payee address. The contract checks both before it moves tUSD8.</p>
+          <label>I am paying
+            <input name="confirmedName" id="confirmedName" autocomplete="off" required />
+          </label>
+          <label>Last four hex characters of the payee address
+            <input name="tail" id="confirmedTail" maxlength="4" minlength="4" spellcheck="false" required />
+          </label>
+          <p id="balanceLine" class="hint"></p>
+          <button type="submit" id="payBtn">Approve and pay</button>
+        </form>
+      </article>
+    </section>
+
+    <section id="lookup" class="panel">
+      <h2>Look up</h2>
+      <form id="lookupForm">
+        <label>Invoice number
+          <input name="id" type="number" min="1" step="1" required />
+        </label>
+        <button type="submit">Read on chain</button>
+      </form>
+      <pre id="lookupOut" class="mono"></pre>
+    </section>
+  </main>
+
+  <footer>
+    <p>Clearname settles only on QDay Aevum testnet, chain 44005, in official tUSD8. Test tokens have no cash value.</p>
+    <p>
+      RPC <a href="https://rpc-test.qday.info">rpc-test.qday.info</a>
+      · Explorer <a href="https://explorer-test.qday.info">explorer-test.qday.info</a>
+      · Faucet <a href="https://faucet.qday.info/en">faucet.qday.info</a>
+    </p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
